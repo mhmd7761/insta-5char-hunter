@@ -1,32 +1,37 @@
-import requests, random, string, os
+import requests, random, os, time
 from concurrent.futures import ThreadPoolExecutor
 
+# البيانات المسجلة مسبقاً في أسرار GitHub
 TOKEN = os.getenv("TELEGRAM_TOKEN")
 ID = os.getenv("TELEGRAM_ID")
 
-def fetch_proxies():
-    try:
-        r = requests.get("https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=5000&country=all", timeout=10)
-        return r.text.splitlines() if r.status_code == 200 else []
-    except: return []
+letters = "abcdefghij"
+digits = "0123456789"
+chars = letters + digits
+extras = "._"
 
-all_proxies = fetch_proxies()
+def generate_user():
+    start = random.choice(chars)
+    middle1 = random.choice(chars + extras)
+    middle2 = random.choice(chars + extras)
+    end = random.choice(chars)
+    return f"{start}{middle1}{middle2}{end}"
 
 def check(user):
-    p = random.choice(all_proxies) if all_proxies else None
-    px = {"http": f"http://{p}", "https": f"http://{p}"} if p else None
     try:
-        r = requests.get(f"https://www.instagram.com/{user}/", proxies=px, timeout=1)
+        url = f"https://www.instagram.com/{user}/"
+        # السحاب لا يحتاج لبروكسيات يدوية غالباً لأن الـ IP يتغير تلقائياً
+        r = requests.get(url, timeout=2)
         if r.status_code == 404:
-            requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage", json={"chat_id": ID, "text": f"💎 متاح خماسي: @{user}"})
-            print(f"🎯 FOUND: {user}")
+            requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage", 
+                          json={"chat_id": ID, "text": f"✅ صيد سحابي متاح: @{user}"})
     except: pass
 
 def start():
-    print("🚀 Hunting 5-char (200 Threads)...")
-    with ThreadPoolExecutor(max_workers=200) as ex:
+    # فحص 100 يوزر في اللحظة على سيرفرات GitHub الهائلة
+    with ThreadPoolExecutor(max_workers=100) as executor:
         while True:
-            batch = ["".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(5)) for _ in range(500)]
-            ex.map(check, batch)
+            executor.submit(check, generate_user())
 
 if __name__ == "__main__": start()
+
